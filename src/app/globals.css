@@ -1,26 +1,389 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  /* Surfaces, darkest to lightest. Ink matches the penguin's face in the logo. */
+  --color-ink: #090b0f;
+  --color-panel: #11151b;
+  --color-raised: #181e26;
+  --color-line: #242c37;
+  --color-line-strong: #343e4b;
+
+  /* Text */
+  --color-fg: #e8ecf1;
+  --color-soft: #bcc4cf;
+  --color-muted: #8f99a7;
+
+  /* Accents from the logo, each with one job:
+     ember = primary action and ratings, tide = focus/info/links, leaf = success. */
+  --color-ember: #ff8a1f;
+  --color-ember-soft: #ffa24d;
+  --color-tide: #3fb8f0;
+  --color-leaf: #1fd67a;
+  --color-beak: #ffc23d;
+  --color-danger: #ff6b6b;
+
+  --font-sans: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-billing: var(--font-hubot), var(--font-mona), sans-serif;
+
+  /* Type scale. Display sizes are set per breakpoint in markup. */
+  --text-lead: 1.1875rem;
+  --text-lead--line-height: 1.6;
+
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/* Headlines: Mona Sans bold at its normal width with slightly tightened
+   tracking. Set line-height to 1.04 or more wherever this is used: lower
+   values let descenders (y, g) run into the ascenders of the next line. */
+@utility font-display {
+  font-family: var(--font-mona), sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
 
-@media (prefers-color-scheme: dark) {
+/* Dates, years and other numerals: Hubot Sans, condensed. */
+@utility font-billing {
+  font-family: var(--font-billing);
+  font-stretch: 75%;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: dark;
+    scrollbar-color: var(--color-line-strong) var(--color-ink);
+  }
+
+  html,
+  body {
+    background: var(--color-ink);
+  }
+
+  body {
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--color-ember) 45%, transparent);
+    color: #fff;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-tide);
+    outline-offset: 3px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ------------------------------------------------------------------ */
+/* Header: transparent over the hero, solid once the page scrolls.    */
+/* ------------------------------------------------------------------ */
+
+.site-header {
+  background: rgb(9 11 15 / 0.82);
+  border-bottom: 1px solid var(--color-line);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+@supports (animation-timeline: scroll()) {
+  .site-header {
+    animation: header-solid linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 12rem;
+  }
+}
+
+@keyframes header-solid {
+  from {
+    background: rgb(9 11 15 / 0);
+    border-bottom-color: transparent;
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Distro wall                                                        */
+/* ------------------------------------------------------------------ */
+
+.distro-wall {
+  --cover-w: 9.5rem;
+  --cover-gap: 1.125rem;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  perspective: 1600px;
+  perspective-origin: 50% 0%;
+}
+
+.distro-wall__plane {
+  position: absolute;
+  top: -20%;
+  left: 50%;
+  display: flex;
+  gap: var(--cover-gap);
+  transform-origin: 50% 0%;
+  transform: translateX(-50%) rotateX(26deg) rotateZ(-8deg) scale(1.06);
+}
+
+.distro-wall__col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cover-gap);
+  /* Padding equal to the gap makes the doubled list loop without a jump. */
+  padding-bottom: var(--cover-gap);
+  width: var(--cover-w);
+  flex: none;
+  will-change: transform;
+  animation: wall-drift var(--drift) linear infinite;
+  animation-delay: var(--delay);
+}
+
+.distro-wall__col[data-dir="down"] {
+  animation-direction: reverse;
+}
+
+.distro-wall__shade {
+  position: absolute;
+  inset: 0;
+}
+
+/* Hero: the copy is centred and sits in its own pool of shadow
+   (.hero-copy below), so here the wall only fades at the top, under the
+   header, and at the bottom, into the next section. Covers scale with the
+   viewport height so short laptop screens still show a full wall. */
+.distro-wall--hero {
+  --cover-w: clamp(7.5rem, 15vh, 9rem);
+  --cover-gap: 1rem;
+}
+
+.distro-wall--hero .distro-wall__shade {
+  background:
+    linear-gradient(
+      to bottom,
+      rgb(9 11 15 / 0.85) 0%,
+      rgb(9 11 15 / 0.35) 12%,
+      rgb(9 11 15 / 0) 28%,
+      rgb(9 11 15 / 0) 64%,
+      var(--color-ink) 97%
+    ),
+    radial-gradient(140% 110% at 50% 50%, transparent 60%, rgb(9 11 15 / 0.6) 100%);
+}
+
+.hero-copy {
+  position: relative;
+}
+
+/* Sized from the copy, not the viewport, so no cover ever shows through the
+   text. On phones and tablets the copy spans almost the full width, so the
+   pool is a band across the screen; on desktop it is an ellipse with covers
+   around it. */
+.hero-copy::before {
+  content: "";
+  position: absolute;
+  inset: -14% -1.25rem;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgb(9 11 15 / 0) 0%,
+    rgb(9 11 15 / 0.9) 14%,
+    var(--color-ink) 24%,
+    var(--color-ink) 76%,
+    rgb(9 11 15 / 0.9) 86%,
+    rgb(9 11 15 / 0) 100%
+  );
+}
+
+@media (min-width: 1024px) {
+  .hero-copy::before {
+    inset: -32% -8%;
+    background: radial-gradient(
+      closest-side,
+      var(--color-ink) 54%,
+      rgb(9 11 15 / 0.88) 68%,
+      rgb(9 11 15 / 0.45) 84%,
+      rgb(9 11 15 / 0) 100%
+    );
+  }
+}
+
+/* Auth side panel: melts into the form column on its left. */
+.distro-wall--panel {
+  --cover-w: 8.5rem;
+}
+
+.distro-wall--panel .distro-wall__plane {
+  top: -12%;
+  transform: translateX(-50%) rotateX(18deg) rotateZ(-7deg) scale(1.05);
+}
+
+.distro-wall--panel .distro-wall__shade {
+  background:
+    linear-gradient(to right, var(--color-ink) 0%, rgb(9 11 15 / 0.6) 22%, transparent 55%),
+    linear-gradient(to top, var(--color-ink) 4%, rgb(9 11 15 / 0.75) 32%, transparent 62%),
+    linear-gradient(to bottom, rgb(9 11 15 / 0.6) 0%, transparent 25%);
+}
+
+/* Auth band above the form on small screens. */
+.distro-wall--strip .distro-wall__shade {
+  background: linear-gradient(
+    to bottom,
+    rgb(9 11 15 / 0.7) 0%,
+    rgb(9 11 15 / 0.3) 25%,
+    rgb(9 11 15 / 0.9) 48%,
+    var(--color-ink) 62%
+  );
+}
+
+@keyframes wall-drift {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-50%);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Distro covers: the real logo in brand colour on a tinted dark tile */
+/* ------------------------------------------------------------------ */
+
+.distro-cover {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 1rem;
+  background:
+    radial-gradient(80% 60% at 50% 44%, color-mix(in oklab, var(--brand) 24%, transparent), transparent 72%),
+    linear-gradient(to bottom, color-mix(in oklab, var(--brand) 9%, var(--color-panel)), var(--color-panel) 75%);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--brand) 20%, rgb(255 255 255 / 0.05)),
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 20px 40px -20px rgb(0 0 0 / 0.9);
+  color: var(--brand);
+}
+
+.distro-cover__logo {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  width: 46%;
+  height: auto;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+}
+
+.distro-cover__year {
+  position: absolute;
+  top: 0.7rem;
+  left: 0.8rem;
+  font-family: var(--font-billing);
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--color-muted);
+}
+
+.distro-cover__name {
+  position: absolute;
+  right: 0.8rem;
+  bottom: 0.7rem;
+  left: 0.8rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-fg);
+}
+
+.distro-cover--thumb {
+  aspect-ratio: 1;
+  border-radius: 0.75rem;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--brand) 22%, rgb(255 255 255 / 0.05));
+}
+
+.distro-cover--thumb .distro-cover__logo {
+  top: 50%;
+  width: 56%;
+}
+
+/* ------------------------------------------------------------------ */
+/* Page-load moment: the wall rises out of the dark, then the copy.   */
+/* ------------------------------------------------------------------ */
+
+.intro-wall {
+  animation: intro-wall 1.8s var(--ease-out-strong) both;
+}
+
+.intro-copy {
+  animation: intro-copy 0.9s var(--ease-out-strong) 0.45s both;
+}
+
+@keyframes intro-wall {
+  from {
+    opacity: 0;
+    transform: translateY(2.5rem);
+  }
+}
+
+@keyframes intro-copy {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+@media (max-width: 640px) {
+  .distro-wall,
+  .distro-wall--hero {
+    --cover-w: 7rem;
+    --cover-gap: 0.75rem;
+  }
+
+  .distro-cover {
+    border-radius: 0.75rem;
+  }
+
+  .distro-cover__year {
+    top: 0.55rem;
+    left: 0.6rem;
+    font-size: 0.625rem;
+  }
+
+  .distro-cover__name {
+    right: 0.6rem;
+    bottom: 0.55rem;
+    left: 0.6rem;
+    font-size: 0.6875rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .distro-wall__col,
+  .intro-wall,
+  .intro-copy {
+    animation: none;
+  }
 }
