@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit AI review config. Free for public repos: https://coderabbit.ai
+language: en-US
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  review_status: true
+  poem: false
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_instructions:
+    - path: ".github/workflows/**"
+      instructions: >-
+        Check for workflow security issues: checking out or running PR code under
+        pull_request_target, untrusted input (titles, branch names, bodies) interpolated
+        into run steps, and permissions broader than needed.
+chat:
+  auto_reply: true

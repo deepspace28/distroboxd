@@ -1,0 +1,8 @@
+# Area labels applied from changed paths. Add entries as the codebase grows.
+"area: docs":
+  - changed-files:
+      - any-glob-to-any-file: ["**/*.md", "docs/**"]
+
+"area: ci":
+  - changed-files:
+      - any-glob-to-any-file: [".github/**"]
