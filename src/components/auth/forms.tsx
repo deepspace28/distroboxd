@@ -23,7 +23,15 @@ import {
 // Validation runs in the server actions so messages stay consistent; native
 // browser validation is turned off with noValidate to avoid duplicate popups.
 
-export function SignInForm() {
+/**
+ * Where to go after signing in, carried as a hidden field. The server
+ * actions check it again, so a tampered value can't redirect off the site.
+ */
+function NextField({ next }: { next?: string }) {
+  return next ? <input type="hidden" name="next" value={next} /> : null;
+}
+
+export function SignInForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState(signIn, initialFormState);
   const ref = useRef<HTMLFormElement>(null);
   useFocusFirstError(ref, state);
@@ -33,6 +41,7 @@ export function SignInForm() {
   return (
     <form ref={ref} onSubmit={onSubmit} onChange={onChange} noValidate className="grid gap-5">
       <FormNotice state={state} />
+      <NextField next={next} />
       <TextField
         name="identifier"
         label="Email or username"
@@ -54,7 +63,7 @@ export function SignInForm() {
   );
 }
 
-export function SignUpForm() {
+export function SignUpForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState(signUp, initialFormState);
   const ref = useRef<HTMLFormElement>(null);
   useFocusFirstError(ref, state);
@@ -64,6 +73,7 @@ export function SignUpForm() {
   return (
     <form ref={ref} onSubmit={onSubmit} onChange={onChange} noValidate className="grid gap-5">
       <FormNotice state={state} />
+      <NextField next={next} />
       <TextField
         name="username"
         label="Username"
@@ -123,13 +133,13 @@ function CodeEmailField({ email, state }: { email?: string; state: { error?: str
  * Verify form plus, when the email is known, the resend link. Sending a new
  * code clears the code input, since the old code no longer works.
  */
-export function VerifyEmailFlow({ email }: { email?: string }) {
+export function VerifyEmailFlow({ email, next }: { email?: string; next?: string }) {
   const [codeResets, setCodeResets] = useState(0);
   const onCodeSent = useCallback(() => setCodeResets((n) => n + 1), []);
 
   return (
     <>
-      <VerifyEmailForm email={email} codeResets={codeResets} />
+      <VerifyEmailForm email={email} next={next} codeResets={codeResets} />
       {email && (
         <div className="mt-6">
           <ResendCodeForm email={email} onSent={onCodeSent} />
@@ -139,7 +149,15 @@ export function VerifyEmailFlow({ email }: { email?: string }) {
   );
 }
 
-function VerifyEmailForm({ email, codeResets }: { email?: string; codeResets: number }) {
+function VerifyEmailForm({
+  email,
+  next,
+  codeResets,
+}: {
+  email?: string;
+  next?: string;
+  codeResets: number;
+}) {
   const [state, action, pending] = useActionState(verifyEmail, initialFormState);
   const ref = useRef<HTMLFormElement>(null);
   useFocusFirstError(ref, state);
@@ -157,6 +175,7 @@ function VerifyEmailForm({ email, codeResets }: { email?: string; codeResets: nu
   return (
     <form ref={ref} onSubmit={onSubmit} onChange={onChange} noValidate className="grid gap-5">
       <FormNotice state={state} />
+      <NextField next={next} />
       <CodeEmailField email={email} state={{ error: fieldError("email"), value: state.values?.email }} />
       <CodeField
         key={codeResets}

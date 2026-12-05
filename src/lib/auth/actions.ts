@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import type { FormState } from "./form-state";
+import { authHref, safeNextPath } from "./next-path";
 import { LIMITS, clientIp, consumeAll, retryMessage } from "./rate-limit";
 import { getAuth } from "./server";
 import {
@@ -37,8 +38,9 @@ function normalizeEmail(value: string) {
   return value.trim().toLowerCase();
 }
 
-function withEmail(path: string, email: string) {
-  return `${path}?${new URLSearchParams({ email })}`;
+/** The page to return to after signing in, from the form's hidden `next` field. */
+function readNext(formData: FormData) {
+  return safeNextPath(readString(formData, "next"));
 }
 
 const CODE_ERRORS: Record<string, string> = {
@@ -60,6 +62,7 @@ export async function signIn(
 ): Promise<FormState<SignInField>> {
   const identifier = readString(formData, "identifier").trim().toLowerCase();
   const password = readString(formData, "password");
+  const next = readNext(formData);
 
   const fieldErrors = {
     identifier: identifier ? undefined : "Enter your email or username.",
@@ -96,7 +99,7 @@ export async function signIn(
     if (code === "EMAIL_NOT_VERIFIED") {
       // The password was right; Better Auth has just sent a new code.
       const email = isEmail ? identifier : await emailForUsername(identifier);
-      if (email) redirect(withEmail("/verify-email", email));
+      if (email) redirect(authHref("/verify-email", { email, next }));
     }
     if (isAPIError(error) && error.statusCode === 401) {
       return {
@@ -108,7 +111,7 @@ export async function signIn(
     throw error;
   }
 
-  redirect("/");
+  redirect(next);
 }
 
 async function emailHasAccount(email: string) {
@@ -140,6 +143,7 @@ export async function signUp(
   const username = readString(formData, "username").trim().toLowerCase();
   const email = normalizeEmail(readString(formData, "email"));
   const password = readString(formData, "password");
+  const next = readNext(formData);
 
   const fieldErrors = {
     username: validateUsername(username),
@@ -195,7 +199,7 @@ export async function signUp(
     throw error;
   }
 
-  redirect(withEmail("/verify-email", email));
+  redirect(authHref("/verify-email", { email, next }));
 }
 
 export async function verifyEmail(
@@ -204,6 +208,7 @@ export async function verifyEmail(
 ): Promise<FormState<VerifyField>> {
   const email = normalizeEmail(readString(formData, "email"));
   const code = readString(formData, "code").replace(/\s/g, "");
+  const next = readNext(formData);
 
   const fieldErrors = { email: validateEmail(email), code: validateCode(code) };
   const values = { email, code };
@@ -224,7 +229,7 @@ export async function verifyEmail(
     throw error;
   }
 
-  redirect("/");
+  redirect(next);
 }
 
 // ---------------------------------------------------------------------------

@@ -4,21 +4,24 @@ import { Suspense } from "react";
 import { VerifyEmailFlow } from "@/components/auth/forms";
 import { textLink } from "@/components/ui";
 import { CODE_TTL_MINUTES } from "@/lib/auth/config";
+import { authHref } from "@/lib/auth/next-path";
 import { AuthHeading, AuthSwitch } from "../auth-heading";
-import { emailParam } from "../email-param";
+import { RedirectIfSignedIn } from "../redirect-if-signed-in";
+import { emailParam, nextParam } from "../search-params";
 
 export const metadata: Metadata = { title: "Verify your email" };
 
 export default function VerifyEmailPage({ searchParams }: PageProps<"/verify-email">) {
   return (
     <Suspense>
+      <RedirectIfSignedIn searchParams={searchParams} />
       <VerifyEmail searchParams={searchParams} />
     </Suspense>
   );
 }
 
 async function VerifyEmail({ searchParams }: Pick<PageProps<"/verify-email">, "searchParams">) {
-  const email = await emailParam(searchParams);
+  const [email, next] = await Promise.all([emailParam(searchParams), nextParam(searchParams)]);
 
   return (
     <>
@@ -32,10 +35,10 @@ async function VerifyEmail({ searchParams }: Pick<PageProps<"/verify-email">, "s
           <>Enter the email you signed up with and the 6-digit code we sent to it.</>
         )}
       </AuthHeading>
-      <VerifyEmailFlow email={email} />
+      <VerifyEmailFlow email={email} next={next} />
       <AuthSwitch>
         Wrong email?{" "}
-        <Link href="/sign-up" className={textLink}>
+        <Link href={authHref("/sign-up", { next })} className={textLink}>
           Sign up again
         </Link>
       </AuthSwitch>
