@@ -1,13 +1,13 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, startTransition, useActionState, useCallback, useEffect, useRef, useState } from "react";
 import {
   resendVerificationCode,
   signIn,
   signUp,
   verifyEmail,
 } from "@/lib/auth/actions";
-import { initialFormState } from "@/lib/auth/form-state";
+import { type FormState, initialFormState } from "@/lib/auth/form-state";
 import { PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from "@/lib/auth/validation";
 import {
   CodeField,
@@ -17,18 +17,41 @@ import {
   TextField,
   useFieldErrors,
   useFocusFirstError,
-  useSubmitWithoutReset,
 } from "./fields";
 
 // Validation runs in the server actions so messages stay consistent; native
 // browser validation is turned off with noValidate to avoid duplicate popups.
+
+/**
+ * Where to go after signing in, carried as a hidden field. The server
+ * actions check it again, so a tampered value can't redirect off the site.
+ */
+function NextField({ next }: { next?: string }) {
+  return next ? <input type="hidden" name="next" value={next} /> : null;
+}
+
+/**
+ * Like useSubmitWithoutReset, plus the page's ?next=, read when the form is
+ * submitted so it's never missing (these forms only submit through this
+ * handler). The server actions check it, so a tampered value can't redirect
+ * off the site.
+ */
+function useSubmitWithNext(action: (formData: FormData) => void) {
+  return (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const next = new URLSearchParams(window.location.search).get("next");
+    if (next) formData.set("next", next);
+    startTransition(() => action(formData));
+  };
+}
 
 export function SignInForm() {
   const [state, action, pending] = useActionState(signIn, initialFormState);
   const ref = useRef<HTMLFormElement>(null);
   useFocusFirstError(ref, state);
   const { fieldError, onChange } = useFieldErrors(state);
-  const onSubmit = useSubmitWithoutReset(action);
+  const onSubmit = useSubmitWithNext(action);
 
   return (
     <form ref={ref} onSubmit={onSubmit} onChange={onChange} noValidate className="grid gap-5">
@@ -59,7 +82,7 @@ export function SignUpForm() {
   const ref = useRef<HTMLFormElement>(null);
   useFocusFirstError(ref, state);
   const { fieldError, onChange } = useFieldErrors(state);
-  const onSubmit = useSubmitWithoutReset(action);
+  const onSubmit = useSubmitWithNext(action);
 
   return (
     <form ref={ref} onSubmit={onSubmit} onChange={onChange} noValidate className="grid gap-5">
@@ -123,13 +146,13 @@ function CodeEmailField({ email, state }: { email?: string; state: { error?: str
  * Verify form plus, when the email is known, the resend link. Sending a new
  * code clears the code input, since the old code no longer works.
  */
-export function VerifyEmailFlow({ email }: { email?: string }) {
+export function VerifyEmailFlow({ email, next }: { email?: string; next?: string }) {
   const [codeResets, setCodeResets] = useState(0);
   const onCodeSent = useCallback(() => setCodeResets((n) => n + 1), []);
 
   return (
     <>
-      <VerifyEmailForm email={email} codeResets={codeResets} />
+      <VerifyEmailForm email={email} next={next} codeResets={codeResets} />
       {email && (
         <div className="mt-6">
           <ResendCodeForm email={email} onSent={onCodeSent} />
@@ -139,32 +162,63 @@ export function VerifyEmailFlow({ email }: { email?: string }) {
   );
 }
 
-function VerifyEmailForm({ email, codeResets }: { email?: string; codeResets: number }) {
-  const [state, action, pending] = useActionState(verifyEmail, initialFormState);
+/** A verify result, tagged with the code it was for (counted by resends). */
+type VerifyState = FormState<"email" | "code"> & { codeResets?: number };
+
+function VerifyEmailForm({
+  email,
+  next,
+  codeResets,
+}: {
+  email?: string;
+  next?: string;
+  codeResets: number;
+}) {
+  const [state, action, pending] = useActionState(
+    async (prev: VerifyState, { formData, codeResets }: { formData: FormData; codeResets: number }) => ({
+      ...(await verifyEmail(prev, formData)),
+      codeResets,
+    }),
+    initialFormState as VerifyState,
+  );
   const ref = useRef<HTMLFormElement>(null);
   useFocusFirstError(ref, state);
   const { fieldError, onChange } = useFieldErrors(state);
-  const onSubmit = useSubmitWithoutReset(action);
 
-  // A new code clears the code input and its error until the next submit.
-  const [seen, setSeen] = useState({ state, codeResets });
-  const [codeCleared, setCodeCleared] = useState(false);
-  if (state !== seen.state || codeResets !== seen.codeResets) {
-    setSeen({ state, codeResets });
-    setCodeCleared(codeResets !== seen.codeResets);
+  // A result for a code that has since been replaced no longer applies: the
+  // code input and its error are cleared. Comparing against the code the
+  // submit was for also covers a resend that finishes before the verify does.
+  const codeCleared = state.codeResets !== undefined && state.codeResets !== codeResets;
+
+  // After an expired or used-up code, block submitting until a new code is
+  // sent: any further try would only fail with a misleading "wrong code".
+  // Only when the email is known, since that's when the resend link is shown.
+  // The error stays visible while locked, even if the code is edited.
+  const locked = Boolean(email && state.needsNewCode && !codeCleared);
+  const codeError = locked ? state.fieldErrors?.code : codeCleared ? undefined : fieldError("code");
+
+  // Like useSubmitWithoutReset, plus the code the submit is for.
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (locked) return;
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => action({ formData, codeResets }));
   }
 
   return (
     <form ref={ref} onSubmit={onSubmit} onChange={onChange} noValidate className="grid gap-5">
       <FormNotice state={state} />
+      <NextField next={next} />
       <CodeEmailField email={email} state={{ error: fieldError("email"), value: state.values?.email }} />
       <CodeField
         key={codeResets}
         autoFocus
         defaultValue={codeCleared ? undefined : state.values?.code}
-        error={codeCleared ? undefined : fieldError("code")}
+        error={codeError}
       />
-      <SubmitButton pending={pending} pendingLabel="Verifying…">Verify email</SubmitButton>
+      <SubmitButton pending={pending} pendingLabel="Verifying…" disabled={locked}>
+        Verify email
+      </SubmitButton>
     </form>
   );
 }
