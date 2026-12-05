@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.0](https://github.com/nlortkipa/distroboxd/compare/distroboxd-v0.2.0...distroboxd-v0.3.0) (2026-12-05)
+
+
+### Features
+
+* **auth:** accounts with email codes, Postgres and reviewed migrations ([#18](https://github.com/nlortkipa/distroboxd/issues/18)) ([9adff51](https://github.com/nlortkipa/distroboxd/commit/9adff51d59ec555ae485c63d73541ccb514c25e4))
+* **auth:** clear code input when a new verification code is sent ([#23](https://github.com/nlortkipa/distroboxd/issues/23)) ([c805d8d](https://github.com/nlortkipa/distroboxd/commit/c805d8dc979f82cdfa273818c02f2e88128883b1))
+* **home:** pitch distroboxd as Letterboxd for Linux distros in the hero ([#16](https://github.com/nlortkipa/distroboxd/issues/16)) ([b5b959f](https://github.com/nlortkipa/distroboxd/commit/b5b959f16c1c85372ee8db90d321cc549173ee7d))
+* **home:** replace open source section with closing call to action link ([#22](https://github.com/nlortkipa/distroboxd/issues/22)) ([2658417](https://github.com/nlortkipa/distroboxd/commit/265841778518e0908727ff90eba123fc803e7ff4))
+
+
+### Bug Fixes
+
+* **auth:** require a new code after expired or used-up attempts ([#24](https://github.com/nlortkipa/distroboxd/issues/24)) ([73d58e4](https://github.com/nlortkipa/distroboxd/commit/73d58e469d86eaad014a5498a75d55fe99142a0c))
+
 ## [0.2.0](https://github.com/nlortkipa/distroboxd/compare/distroboxd-v0.1.0...distroboxd-v0.2.0) (2026-12-04)
 
 
