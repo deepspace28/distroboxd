@@ -17,18 +17,41 @@ import {
   TextField,
   useFieldErrors,
   useFocusFirstError,
-  useSubmitWithoutReset,
 } from "./fields";
 
 // Validation runs in the server actions so messages stay consistent; native
 // browser validation is turned off with noValidate to avoid duplicate popups.
+
+/**
+ * Where to go after signing in, carried as a hidden field. The server
+ * actions check it again, so a tampered value can't redirect off the site.
+ */
+function NextField({ next }: { next?: string }) {
+  return next ? <input type="hidden" name="next" value={next} /> : null;
+}
+
+/**
+ * Like useSubmitWithoutReset, plus the page's ?next=, read when the form is
+ * submitted so it's never missing (these forms only submit through this
+ * handler). The server actions check it, so a tampered value can't redirect
+ * off the site.
+ */
+function useSubmitWithNext(action: (formData: FormData) => void) {
+  return (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const next = new URLSearchParams(window.location.search).get("next");
+    if (next) formData.set("next", next);
+    startTransition(() => action(formData));
+  };
+}
 
 export function SignInForm() {
   const [state, action, pending] = useActionState(signIn, initialFormState);
   const ref = useRef<HTMLFormElement>(null);
   useFocusFirstError(ref, state);
   const { fieldError, onChange } = useFieldErrors(state);
-  const onSubmit = useSubmitWithoutReset(action);
+  const onSubmit = useSubmitWithNext(action);
 
   return (
     <form ref={ref} onSubmit={onSubmit} onChange={onChange} noValidate className="grid gap-5">
@@ -59,7 +82,7 @@ export function SignUpForm() {
   const ref = useRef<HTMLFormElement>(null);
   useFocusFirstError(ref, state);
   const { fieldError, onChange } = useFieldErrors(state);
-  const onSubmit = useSubmitWithoutReset(action);
+  const onSubmit = useSubmitWithNext(action);
 
   return (
     <form ref={ref} onSubmit={onSubmit} onChange={onChange} noValidate className="grid gap-5">
@@ -123,13 +146,13 @@ function CodeEmailField({ email, state }: { email?: string; state: { error?: str
  * Verify form plus, when the email is known, the resend link. Sending a new
  * code clears the code input, since the old code no longer works.
  */
-export function VerifyEmailFlow({ email }: { email?: string }) {
+export function VerifyEmailFlow({ email, next }: { email?: string; next?: string }) {
   const [codeResets, setCodeResets] = useState(0);
   const onCodeSent = useCallback(() => setCodeResets((n) => n + 1), []);
 
   return (
     <>
-      <VerifyEmailForm email={email} codeResets={codeResets} />
+      <VerifyEmailForm email={email} next={next} codeResets={codeResets} />
       {email && (
         <div className="mt-6">
           <ResendCodeForm email={email} onSent={onCodeSent} />
@@ -142,7 +165,15 @@ export function VerifyEmailFlow({ email }: { email?: string }) {
 /** A verify result, tagged with the code it was for (counted by resends). */
 type VerifyState = FormState<"email" | "code"> & { codeResets?: number };
 
-function VerifyEmailForm({ email, codeResets }: { email?: string; codeResets: number }) {
+function VerifyEmailForm({
+  email,
+  next,
+  codeResets,
+}: {
+  email?: string;
+  next?: string;
+  codeResets: number;
+}) {
   const [state, action, pending] = useActionState(
     async (prev: VerifyState, { formData, codeResets }: { formData: FormData; codeResets: number }) => ({
       ...(await verifyEmail(prev, formData)),
@@ -177,6 +208,7 @@ function VerifyEmailForm({ email, codeResets }: { email?: string; codeResets: nu
   return (
     <form ref={ref} onSubmit={onSubmit} onChange={onChange} noValidate className="grid gap-5">
       <FormNotice state={state} />
+      <NextField next={next} />
       <CodeEmailField email={email} state={{ error: fieldError("email"), value: state.values?.email }} />
       <CodeField
         key={codeResets}
